@@ -138,6 +138,15 @@ Preferred communication style: Simple, everyday language.
    - Useful for staff to quickly review problematic members
    - No new tables - reads from existing logging
 
+8. **Status Summary** (`commands/jsonstatus.js`, `utils/status.js`)
+   - `s!jsonstatus` - Returns JSON status snapshot (Guild owner only)
+   - Guild info: ID, name, member count, owner
+   - Security settings: all protection flags, AI mode
+   - Counts: moderation cases, AI logs, anti-nuke events, word filters
+   - Premium status and expiration date
+   - Compact format fits in single Discord message
+   - Foundation for future dashboard integration
+
 ### Database Changes
 - Added `verification_codes` table - tracks codes, attempts, expiry, verification status
 - Added `verification_channel` column to `guild_config` table
