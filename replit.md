@@ -130,6 +130,14 @@ Preferred communication style: Simple, everyday language.
    - All actions logged to log channel
    - Optional per-guild; respects permission restrictions
 
+7. **Incident Report Generator** (`commands/incident.js`, `utils/incident.js`)
+   - `s!incident <@user or userId>` - Generate compact incident report (Moderators only)
+   - Gathers from existing tables: cases, ai_logs, antinuke_cases, verification_codes
+   - Shows last 5-10 infractions per category with timestamps
+   - Color-coded embed (green = safe, orange = minor, red = serious)
+   - Useful for staff to quickly review problematic members
+   - No new tables - reads from existing logging
+
 ### Database Changes
 - Added `verification_codes` table - tracks codes, attempts, expiry, verification status
 - Added `verification_channel` column to `guild_config` table
