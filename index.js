@@ -43,6 +43,16 @@ db.prepare(`
 `).run();
 db.prepare('CREATE TABLE IF NOT EXISTS whitelist (guild_id TEXT, domain TEXT, PRIMARY KEY(guild_id, domain))').run();
 db.prepare(`
+    CREATE TABLE IF NOT EXISTS channel_overrides (
+        guild_id TEXT,
+        channel_id TEXT,
+        antispam INTEGER,
+        antilink INTEGER,
+        aifilter INTEGER,
+        PRIMARY KEY(guild_id, channel_id)
+    )
+`).run();
+db.prepare(`
     CREATE TABLE IF NOT EXISTS word_filters (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         guild_id TEXT,
@@ -349,9 +359,11 @@ client.on('messageCreate', async message => {
     const prefix = process.env.PREFIX || config.prefix;
     if (message.author.bot || !message.guild) return;
 
-    // Anti-Spam Logic
-    const antispamConfig = db.prepare('SELECT antispam, max_messages, interval, log_channel FROM guild_config WHERE guild_id = ?').get(message.guild.id);
-    if (antispamConfig && antispamConfig.antispam) {
+    // Anti-Spam Logic (with channel override support)
+    const { getEffectiveSetting } = require('./utils/channeloverrides');
+    const antispamEnabled = getEffectiveSetting(message.guild, message.channel, 'antispam');
+    const antispamConfig = db.prepare('SELECT max_messages, interval, log_channel FROM guild_config WHERE guild_id = ?').get(message.guild.id);
+    if (antispamConfig && antispamEnabled) {
         const key = `${message.guild.id}-${message.author.id}`;
         const now = Date.now();
         const intervalMs = antispamConfig.interval * 1000;
@@ -401,9 +413,10 @@ client.on('messageCreate', async message => {
         }
     }
 
-    // Anti-Link/Invite Logic
-    const antilinkConfig = db.prepare('SELECT antilink, log_channel FROM guild_config WHERE guild_id = ?').get(message.guild.id);
-    if (antilinkConfig && antilinkConfig.antilink) {
+    // Anti-Link/Invite Logic (with channel override support)
+    const antilinkEnabled = getEffectiveSetting(message.guild, message.channel, 'antilink');
+    const antilinkConfig = db.prepare('SELECT log_channel FROM guild_config WHERE guild_id = ?').get(message.guild.id);
+    if (antilinkConfig && antilinkEnabled) {
         const inviteRegex = /(discord\.(gg|io|me|li)|discordapp\.com\/invite)\/.+/i;
         const urlRegex = /(https?:\/\/[^\s]+)/gi;
         
@@ -461,9 +474,10 @@ client.on('messageCreate', async message => {
         }
     }
 
-    // OpenAI Moderation Filter
-    const aiConfig = db.prepare('SELECT aifilter, ai_mode, log_channel FROM guild_config WHERE guild_id = ?').get(message.guild.id);
-    if (aiConfig && aiConfig.aifilter && process.env.OPENAI_API_KEY) {
+    // OpenAI Moderation Filter (with channel override support)
+    const aifilterEnabled = getEffectiveSetting(message.guild, message.channel, 'aifilter');
+    const aiConfig = db.prepare('SELECT ai_mode, log_channel FROM guild_config WHERE guild_id = ?').get(message.guild.id);
+    if (aiConfig && aifilterEnabled && process.env.OPENAI_API_KEY) {
         // Premium Check for AI
         const premium = db.prepare('SELECT expires_at FROM premium_guilds WHERE guild_id = ?').get(message.guild.id);
         const isPremium = premium && (new Date(premium.expires_at) > new Date());

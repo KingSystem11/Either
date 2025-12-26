@@ -114,7 +114,15 @@ Preferred communication style: Simple, everyday language.
    - Respects premium status (disables AI features if not premium)
    - All settings applied to database in one transaction
 
+5. **Per-Channel Overrides** (`commands/chanset.js`, `utils/channeloverrides.js`)
+   - `s!chanset <#channel> <antispam|antilink|aifilter> <on|off>` - Set channel override
+   - `s!chanset reset <#channel>` - Remove all overrides for channel
+   - Filters check channel override first, then fall back to guild-wide setting
+   - Useful for moderation channels, NSFW channels, dev channels, etc.
+   - Applied in real-time during message processing
+
 ### Database Changes
 - Added `verification_codes` table - tracks codes, attempts, expiry, verification status
 - Added `verification_channel` column to `guild_config` table
 - Added `word_filters` table for word/regex patterns
+- Added `channel_overrides` table - per-channel filter settings (antispam, antilink, aifilter)
