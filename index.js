@@ -14,7 +14,7 @@ const client = new Client({
 
 // Database Setup
 const db = new Database('./data/spectre.db');
-db.prepare('CREATE TABLE IF NOT EXISTS guild_config (guild_id TEXT PRIMARY KEY, prefix TEXT, log_channel TEXT, antinuke INTEGER DEFAULT 0, aifilter INTEGER DEFAULT 0, antispam INTEGER DEFAULT 0, max_messages INTEGER DEFAULT 8, interval INTEGER DEFAULT 5, antilink INTEGER DEFAULT 0, antiraid INTEGER DEFAULT 0, max_joins INTEGER DEFAULT 10, antinuke_limit INTEGER DEFAULT 3, antinuke_window INTEGER DEFAULT 30, panic_mode INTEGER DEFAULT 0, staff_role_id TEXT, language TEXT DEFAULT "en", verified_role_id TEXT, ai_mode TEXT DEFAULT "normal", punishment_pipeline TEXT DEFAULT "warn,mute10,mute60,kick,ban", log_level TEXT DEFAULT "normal", verification_channel TEXT)').run();
+db.prepare('CREATE TABLE IF NOT EXISTS guild_config (guild_id TEXT PRIMARY KEY, prefix TEXT, log_channel TEXT, antinuke INTEGER DEFAULT 0, aifilter INTEGER DEFAULT 0, antispam INTEGER DEFAULT 0, max_messages INTEGER DEFAULT 8, interval INTEGER DEFAULT 5, antilink INTEGER DEFAULT 0, antiraid INTEGER DEFAULT 0, max_joins INTEGER DEFAULT 10, antinuke_limit INTEGER DEFAULT 3, antinuke_window INTEGER DEFAULT 30, panic_mode INTEGER DEFAULT 0, staff_role_id TEXT, language TEXT DEFAULT "en", verified_role_id TEXT, ai_mode TEXT DEFAULT "normal", punishment_pipeline TEXT DEFAULT "warn,mute10,mute60,kick,ban", log_level TEXT DEFAULT "normal", verification_channel TEXT, globalban_enabled INTEGER DEFAULT 0)').run();
 db.prepare(`
     CREATE TABLE IF NOT EXISTS premium_guilds (
         guild_id TEXT PRIMARY KEY,
@@ -50,6 +50,14 @@ db.prepare(`
         antilink INTEGER,
         aifilter INTEGER,
         PRIMARY KEY(guild_id, channel_id)
+    )
+`).run();
+db.prepare(`
+    CREATE TABLE IF NOT EXISTS global_bans (
+        user_id TEXT PRIMARY KEY,
+        reason TEXT,
+        added_by_guild_id TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
 `).run();
 db.prepare(`
@@ -243,7 +251,41 @@ const joinLog = new Map();
 
 client.on('guildMemberAdd', async member => {
     const guild = member.guild;
-    const config = db.prepare('SELECT antiraid, max_joins, log_channel, panic_mode, verification_channel, verified_role_id FROM guild_config WHERE guild_id = ?').get(guild.id);
+    const config = db.prepare('SELECT antiraid, max_joins, log_channel, panic_mode, verification_channel, verified_role_id, globalban_enabled FROM guild_config WHERE guild_id = ?').get(guild.id);
+    
+    // Check global ban list if enabled
+    if (config?.globalban_enabled) {
+        try {
+            const { isGloballyBanned, getGlobalBan, logGlobalBanAction } = require('./utils/globalban');
+            if (isGloballyBanned(member.id)) {
+                const banInfo = getGlobalBan(member.id);
+                
+                try {
+                    await member.ban({ reason: `Global ban: ${banInfo.reason}` });
+                    await logGlobalBanAction(guild, member.id, 'auto_ban', `Reason: ${banInfo.reason}`);
+                } catch (e) {
+                    // If auto-ban fails, alert staff
+                    const { logEvent } = require('./utils/logger');
+                    const logChannel = guild.channels.cache.get(config.log_channel);
+                    if (logChannel) {
+                        const embed = {
+                            title: '🌍 Global Ban Alert',
+                            color: 0xFF6B6B,
+                            description: `User **${member.user.tag}** (${member.id}) is on global ban list but auto-ban failed.`,
+                            fields: [
+                                { name: 'Reason', value: banInfo.reason, inline: false },
+                            ],
+                            timestamp: new Date()
+                        };
+                        await logEvent(guild, embed, 'critical');
+                    }
+                }
+                return;
+            }
+        } catch (err) {
+            console.error('Global ban check error:', err);
+        }
+    }
     
     // Check if user already has verified role (skip verification)
     if (config?.verified_role_id) {

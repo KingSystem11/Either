@@ -121,8 +121,19 @@ Preferred communication style: Simple, everyday language.
    - Useful for moderation channels, NSFW channels, dev channels, etc.
    - Applied in real-time during message processing
 
+6. **Global Banlist** (`commands/globalban.js`, `utils/globalban.js`)
+   - `s!globalban on/off` - Enable/disable global ban checking (guild owner only)
+   - `s!globalban add @user <reason>` - Add to global ban list (guild owner + bot owner only)
+   - `s!globalban remove @user` - Remove from global ban list
+   - `s!globalban info @user` - Check global ban status
+   - When enabled, globally banned users auto-ban on join (or alert staff if ban fails)
+   - All actions logged to log channel
+   - Optional per-guild; respects permission restrictions
+
 ### Database Changes
 - Added `verification_codes` table - tracks codes, attempts, expiry, verification status
 - Added `verification_channel` column to `guild_config` table
 - Added `word_filters` table for word/regex patterns
 - Added `channel_overrides` table - per-channel filter settings (antispam, antilink, aifilter)
+- Added `global_bans` table - shared banlist across guilds (user_id, reason, added_by_guild_id)
+- Added `globalban_enabled` column to `guild_config` table
