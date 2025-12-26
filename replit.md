@@ -104,6 +104,16 @@ Preferred communication style: Simple, everyday language.
    - Uses existing `verified_role_id` from guild config
    - All interactions logged to log channel
 
+4. **Security Presets** (`commands/preset.js`, `utils/presets.js`)
+   - `s!preset` - Shows all available presets
+   - `s!preset <soft|balanced|max>` - Apply preset
+   - **Soft**: Antispam only + lenient AI (beginner)
+   - **Balanced**: Full protection with normal AI mode (recommended)
+   - **Max**: Everything enabled + aggressive AI mode
+   - Shows summary embed of changes
+   - Respects premium status (disables AI features if not premium)
+   - All settings applied to database in one transaction
+
 ### Database Changes
 - Added `verification_codes` table - tracks codes, attempts, expiry, verification status
 - Added `verification_channel` column to `guild_config` table
