@@ -1,0 +1,7 @@
+{
+  "prefix": "s!",
+  "colors": {
+    "default": "#00FF00",
+    "error": "#FF0000"
+  }
+}
