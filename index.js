@@ -14,7 +14,7 @@ const client = new Client({
 
 // Database Setup
 const db = new Database('./data/spectre.db');
-db.prepare('CREATE TABLE IF NOT EXISTS guild_config (guild_id TEXT PRIMARY KEY, prefix TEXT, log_channel TEXT, antinuke INTEGER DEFAULT 0, aifilter INTEGER DEFAULT 0, antispam INTEGER DEFAULT 0, max_messages INTEGER DEFAULT 8, interval INTEGER DEFAULT 5, antilink INTEGER DEFAULT 0, antiraid INTEGER DEFAULT 0, max_joins INTEGER DEFAULT 10, antinuke_limit INTEGER DEFAULT 3, antinuke_window INTEGER DEFAULT 30, panic_mode INTEGER DEFAULT 0, staff_role_id TEXT, language TEXT DEFAULT "en", verified_role_id TEXT, ai_mode TEXT DEFAULT "normal", punishment_pipeline TEXT DEFAULT "warn,mute10,mute60,kick,ban", log_level TEXT DEFAULT "normal")').run();
+db.prepare('CREATE TABLE IF NOT EXISTS guild_config (guild_id TEXT PRIMARY KEY, prefix TEXT, log_channel TEXT, antinuke INTEGER DEFAULT 0, aifilter INTEGER DEFAULT 0, antispam INTEGER DEFAULT 0, max_messages INTEGER DEFAULT 8, interval INTEGER DEFAULT 5, antilink INTEGER DEFAULT 0, antiraid INTEGER DEFAULT 0, max_joins INTEGER DEFAULT 10, antinuke_limit INTEGER DEFAULT 3, antinuke_window INTEGER DEFAULT 30, panic_mode INTEGER DEFAULT 0, staff_role_id TEXT, language TEXT DEFAULT "en", verified_role_id TEXT, ai_mode TEXT DEFAULT "normal", punishment_pipeline TEXT DEFAULT "warn,mute10,mute60,kick,ban", log_level TEXT DEFAULT "normal", verification_channel TEXT)').run();
 db.prepare(`
     CREATE TABLE IF NOT EXISTS premium_guilds (
         guild_id TEXT PRIMARY KEY,
@@ -50,6 +50,20 @@ db.prepare(`
         type TEXT,
         action TEXT,
         created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+`).run();
+db.prepare(`
+    CREATE TABLE IF NOT EXISTS verification_codes (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id TEXT,
+        user_id TEXT,
+        code TEXT,
+        attempts INTEGER DEFAULT 0,
+        verified INTEGER DEFAULT 0,
+        failed INTEGER DEFAULT 0,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        expires_at DATETIME,
+        verified_at DATETIME
     )
 `).run();
 db.prepare(`
@@ -219,7 +233,44 @@ const joinLog = new Map();
 
 client.on('guildMemberAdd', async member => {
     const guild = member.guild;
-    const config = db.prepare('SELECT antiraid, max_joins, log_channel, panic_mode FROM guild_config WHERE guild_id = ?').get(guild.id);
+    const config = db.prepare('SELECT antiraid, max_joins, log_channel, panic_mode, verification_channel, verified_role_id FROM guild_config WHERE guild_id = ?').get(guild.id);
+    
+    // Check if user already has verified role (skip verification)
+    if (config?.verified_role_id) {
+        try {
+            const hasVerifiedRole = member.roles.cache.has(config.verified_role_id);
+            if (hasVerifiedRole) {
+                // Already verified, skip
+                return;
+            }
+        } catch (e) {
+            // Ignore role check errors
+        }
+    }
+
+    // Send verification challenge if verification channel is configured
+    if (config?.verification_channel) {
+        try {
+            const { sendVerificationChallenge, logVerificationAction } = require('./utils/verification');
+            const success = await sendVerificationChallenge(member);
+            
+            if (success) {
+                const verificationChannel = guild.channels.cache.get(config.verification_channel);
+                if (verificationChannel) {
+                    try {
+                        await verificationChannel.send(`🔐 <@${member.id}> has been sent a verification code via DM. Please check your messages!`);
+                    } catch (e) {
+                        // Ignore channel send errors
+                    }
+                }
+                
+                await logVerificationAction(guild, member, 'challenge_sent', 'Verification code sent to user');
+                return;
+            }
+        } catch (err) {
+            console.error('Verification challenge error:', err);
+        }
+    }
     
     if (config && config.panic_mode) {
         try {

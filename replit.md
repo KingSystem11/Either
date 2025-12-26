@@ -95,5 +95,16 @@ Preferred communication style: Simple, everyday language.
    - Actions: delete, warn, mute
    - Executed before other filters for priority filtering
 
-3. **Database Table: word_filters**
-   - Stores pattern, type (word/regex), action, creation timestamp
+3. **Lightweight CAPTCHA Verification** (`commands/verify.js`, `commands/verifysetup.js`, `utils/verification.js`)
+   - `s!verifysetup #channel` - Set verification channel
+   - When users join: bot sends random 5-6 char code via DM
+   - User submits code with `s!verify <code>`
+   - On success: assigns configured Verified role
+   - Attempts tracked; max 3 attempts per code, 5-minute expiry
+   - Uses existing `verified_role_id` from guild config
+   - All interactions logged to log channel
+
+### Database Changes
+- Added `verification_codes` table - tracks codes, attempts, expiry, verification status
+- Added `verification_channel` column to `guild_config` table
+- Added `word_filters` table for word/regex patterns
