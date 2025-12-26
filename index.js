@@ -372,7 +372,7 @@ client.on('messageCreate', async message => {
         }
     }
 
-    // AI Filtering logic
+    // OpenAI Moderation Filter
     const aiConfig = db.prepare('SELECT aifilter, ai_mode, log_channel FROM guild_config WHERE guild_id = ?').get(message.guild.id);
     if (aiConfig && aiConfig.aifilter && process.env.OPENAI_API_KEY) {
         // Premium Check for AI
@@ -384,34 +384,22 @@ client.on('messageCreate', async message => {
         }
 
         try {
-            const OpenAI = require('openai');
-            const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
-            
+            const { moderateMessage, logModerationAction } = require('./utils/moderation');
             const aiMode = aiConfig.ai_mode || 'normal';
-            let systemPrompt = "You are a discord moderator. Analyze the message for spam, raid patterns, or severe toxicity. Respond with ONLY 'SAFE' or 'THREAT'.";
             
-            if (aiMode === 'lenient') {
-                systemPrompt += " Only flag extreme cases of raiding or illegal content.";
-            } else if (aiMode === 'aggressive') {
-                systemPrompt += " Be very strict. Flag any mild toxicity, insults, or repetitive patterns as THREAT.";
-            }
-
-            const response = await openai.chat.completions.create({
-                model: "gpt-3.5-turbo",
-                messages: [
-                    { role: "system", content: systemPrompt },
-                    { role: "user", content: message.content }
-                ],
-                max_tokens: 5
-            });
-
-            if (response.choices[0].message.content.includes('THREAT')) {
+            const result = await moderateMessage(message.content, aiMode);
+            
+            if (result && result.isFlagged) {
                 const { handleOffense } = require('./utils/pipeline');
-                await handleOffense(message.member, `AI Threat (${aiMode} mode)`);
+                const categoryList = result.categories.map(c => c.category).join(', ');
+                await handleOffense(message.member, `Content Moderation (${categoryList})`);
+                
+                // Log the moderation action
+                await logModerationAction(message.guild, message, result, 'Pipeline Escalation Initiated');
                 return;
             }
         } catch (err) {
-            console.error('AI Filter Error:', err);
+            console.error('Moderation Filter Error:', err);
         }
     }
 
