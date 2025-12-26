@@ -1,7 +1,8 @@
-const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
 const Database = require('better-sqlite3');
 const db = new Database('./data/spectre.db');
 const strings = require('../utils/strings');
+const { isStaff, isOwner } = require('../utils/permissions');
 
 module.exports = {
     name: 'help',
@@ -11,15 +12,8 @@ module.exports = {
         const lang = config?.language || 'en';
         const langStrings = strings[lang] || strings.en;
         
-        const hasPermission = (member, guild) => {
-            if (member.id === guild.ownerId) return true;
-            if (member.permissions.has(PermissionFlagsBits.Administrator)) return true;
-            if (config?.staff_role_id && member.roles.cache.has(config.staff_role_id)) return true;
-            return false;
-        };
-
-        const isOwner = message.author.id === message.guild.ownerId;
-        const isStaff = hasPermission(message.member, message.guild);
+        const memberIsStaff = isStaff(message.member, config);
+        const memberIsOwner = isOwner(message.member);
 
         const categories = {
             'General': [
@@ -94,8 +88,8 @@ module.exports = {
             let cmdList = '';
             for (const cmd of commands) {
                 // Permission checks
-                if (cmd.owner && !isOwner) continue;
-                if (cmd.staff && !isStaff) continue;
+                if (cmd.owner && !memberIsOwner) continue;
+                if (cmd.staff && !memberIsStaff) continue;
 
                 const premiumTag = cmd.premium ? ' ⭐' : '';
                 const aliasStr = cmd.aliases ? ` (aliases: \`${cmd.aliases.join(', ')}\`)` : '';

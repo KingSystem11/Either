@@ -1,6 +1,7 @@
-const { EmbedBuilder, PermissionFlagsBits } = require('discord.js');
+const { EmbedBuilder } = require('discord.js');
 const Database = require('better-sqlite3');
 const { getEmoji } = require('../utils/emojis');
+const { canUseCommand, isOwner } = require('../utils/permissions');
 
 const db = new Database('./data/spectre.db');
 
@@ -25,23 +26,11 @@ module.exports = {
             return message.reply(`${getEmoji('ERROR')} Command not found.`);
         }
 
-        // Permission checks - match help.js logic
+        // Permission check using centralized helper
         const config = db.prepare('SELECT staff_role_id FROM guild_config WHERE guild_id = ?').get(message.guild.id);
-        const hasPermission = (member, guild) => {
-            if (member.id === guild.ownerId) return true;
-            if (member.permissions.has(PermissionFlagsBits.Administrator)) return true;
-            if (config?.staff_role_id && member.roles.cache.has(config.staff_role_id)) return true;
-            return false;
-        };
-
-        const isOwner = message.author.id === message.guild.ownerId;
-        const isStaff = hasPermission(message.member, message.guild);
-
-        // Check if command should be hidden
-        if (command.ownerOnly && !isOwner) {
-            return message.reply(`${getEmoji('ERROR')} Command not found.`);
-        }
-        if (command.staffOnly && !isStaff) {
+        
+        // Check if command should be hidden from this user
+        if (!canUseCommand(message.member, command, config)) {
             return message.reply(`${getEmoji('ERROR')} Command not found.`);
         }
 

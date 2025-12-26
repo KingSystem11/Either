@@ -161,6 +161,14 @@ Preferred communication style: Simple, everyday language.
    - Integrated at command dispatch point (single location)
    - Prevents spam/abuse of command system
 
+11. **Centralized Permission System**
+   - Utility: `utils/permissions.js` exports `canUseCommand()`, `isStaff()`, `isOwner()`
+   - `canUseCommand(member, command, guildConfig)` - checks command-level flags (ownerOnly, devOnly, staffOnly)
+   - `isStaff(member, guildConfig)` - checks guild owner, ADMINISTRATOR, and staff_role_id
+   - Used in: help.js, describe.js (commands filter based on user permissions)
+   - Prevents duplicate permission logic across codebase
+   - Single source of truth for permission checks
+
 ### Database Changes
 - Added `verification_codes` table - tracks codes, attempts, expiry, verification status
 - Added `verification_channel` column to `guild_config` table
