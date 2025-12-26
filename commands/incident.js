@@ -1,5 +1,6 @@
 const { PermissionFlagsBits } = require('discord.js');
 const { generateIncidentReport, formatIncidentEmbed } = require('../utils/incident');
+const { getEmoji } = require('../utils/emojis');
 
 module.exports = {
     name: 'incident',

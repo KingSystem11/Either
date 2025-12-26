@@ -147,6 +147,13 @@ Preferred communication style: Simple, everyday language.
    - Compact format fits in single Discord message
    - Foundation for future dashboard integration
 
+9. **Command Documentation System**
+   - Central `emoji.json` - All emojis in one place for consistency
+   - `utils/emojis.js` - Helper to load/access emojis via `getEmoji(key)`
+   - `s!describe <command>` - Shows detailed command info (name, aliases, category, usage, premium status)
+   - `s!checkhelp` - Owner-only verification tool to find commands missing from help menu
+   - Both commands respect permission checks (hidden from non-staff)
+
 ### Database Changes
 - Added `verification_codes` table - tracks codes, attempts, expiry, verification status
 - Added `verification_channel` column to `guild_config` table
