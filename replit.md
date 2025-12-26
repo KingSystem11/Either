@@ -2,7 +2,13 @@
 
 ## Overview
 
-Spectre is a Discord moderation bot built with discord.js v14. It provides essential server moderation tools including ban, kick, mute, warn, and unban functionality. The bot uses a prefix-based command system (default: `s!`) and stores moderation cases in a local SQLite database for logging and accountability.
+Spectre is a Discord moderation bot built with discord.js v14. It provides comprehensive server moderation including:
+- Manual word & regex-based filters (delete/warn/mute actions)
+- OpenAI moderation endpoint with configurable thresholds
+- Anti-raid, anti-spam, anti-nuke, anti-link protections
+- Moderation commands (ban, kick, mute, warn, unban)
+- Punishment pipeline escalation system
+- Per-guild logging and configuration
 
 ## User Preferences
 
@@ -25,11 +31,28 @@ Preferred communication style: Simple, everyday language.
 
 ### Database Design
 - **Tables**:
-  - `guild_config`: Stores per-guild settings (currently just custom prefix)
-  - `cases`: Moderation action log with guild_id, user_id, moderator_id, action type, reason, and timestamp
+  - `guild_config`: Per-guild settings (prefix, filters, modes, logging)
+  - `word_filters`: Custom word/regex patterns with actions (delete/warn/mute)
+  - `cases`: Moderation action log
+  - `antinuke_cases`, `ai_logs`, `premium_guilds`: Feature-specific tracking
 - **Solution**: SQLite via better-sqlite3 for synchronous, file-based storage
 - **Pros**: Zero configuration, no external database needed, fast for small-medium workloads
 - **Cons**: Not suitable for large-scale bots across many servers, single-file storage
+
+### Content Moderation System
+- **Word/Regex Filters**: Exact word match (case-insensitive) or regex patterns
+  - Actions: delete message, warn (pipeline), or mute (10m)
+  - Managed via `s!filter add/remove/list` commands
+  - Checked before other filters for early interception
+  
+- **OpenAI Moderation Endpoint**: Official moderation API for content classification
+  - Categories: violence, hate, harassment, self-harm
+  - **Configurable Thresholds** (in `utils/moderation.js`):
+    - violence: 0.5, hate: 0.5, harassment: 0.5, self_harm: 0.3
+  - **AI Mode Multipliers** (adjust thresholds):
+    - lenient (1.3x), normal (1.0x), aggressive (0.7x)
+  - Premium feature (checked per guild)
+  - No raw API responses logged; only risk categories and scores stored
 
 ### Permission System
 - **Problem**: Only authorized users should run moderation commands
@@ -53,3 +76,24 @@ Preferred communication style: Simple, everyday language.
 - `config.json`: Stores default prefix and embed colors
 - Environment variable `PREFIX` can override the default prefix
 - Environment variable `DISCORD_TOKEN` required for bot authentication
+- Environment variable `OPENAI_API_KEY` required for moderation & AI features
+
+## Recent Changes (Dec 26, 2025)
+
+### Added Features
+1. **OpenAI Moderation Integration** (`utils/moderation.js`)
+   - Replaced chat-based AI filter with official moderation endpoint
+   - Configurable thresholds for 4 risk categories
+   - AI mode multipliers (lenient/normal/aggressive) for threshold adjustment
+   - Logs only category + score, not raw responses
+
+2. **Word & Regex Filters** (`commands/filter.js`, `utils/filterchecker.js`)
+   - `s!filter add <word or regex> <action>` - Add filter
+   - `s!filter remove <id>` - Remove by ID
+   - `s!filter list` - Show all filters for guild
+   - Auto-detects regex patterns and validates syntax
+   - Actions: delete, warn, mute
+   - Executed before other filters for priority filtering
+
+3. **Database Table: word_filters**
+   - Stores pattern, type (word/regex), action, creation timestamp

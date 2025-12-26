@@ -43,6 +43,16 @@ db.prepare(`
 `).run();
 db.prepare('CREATE TABLE IF NOT EXISTS whitelist (guild_id TEXT, domain TEXT, PRIMARY KEY(guild_id, domain))').run();
 db.prepare(`
+    CREATE TABLE IF NOT EXISTS word_filters (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        guild_id TEXT,
+        pattern TEXT,
+        type TEXT,
+        action TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+`).run();
+db.prepare(`
     CREATE TABLE IF NOT EXISTS ai_logs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         guild_id TEXT,
@@ -309,6 +319,34 @@ client.on('messageCreate', async message => {
                 console.error('Anti-Spam Error:', err);
             }
             return;
+        }
+    }
+
+    // Word & Regex Filter Check (before other filters)
+    const { checkFilters, logFilterAction } = require('./utils/filterchecker');
+    const filterMatch = await checkFilters(message);
+    if (filterMatch) {
+        try {
+            let actionTaken = 'WARN';
+            
+            if (filterMatch.action === 'delete') {
+                await message.delete();
+                actionTaken = 'MESSAGE DELETED';
+            } else if (filterMatch.action === 'mute') {
+                await message.delete();
+                await message.member.timeout(10 * 60 * 1000, `Word filter: ${filterMatch.pattern}`);
+                actionTaken = 'MUTED (10m)';
+            } else if (filterMatch.action === 'warn') {
+                await message.delete();
+                const { handleOffense } = require('./utils/pipeline');
+                await handleOffense(message.member, `Word filter matched: ${filterMatch.pattern}`);
+                actionTaken = 'PIPELINE ESCALATION';
+            }
+            
+            await logFilterAction(message.guild, message, filterMatch, actionTaken);
+            return;
+        } catch (err) {
+            console.error('Word Filter Error:', err);
         }
     }
 
