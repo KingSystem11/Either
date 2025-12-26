@@ -556,6 +556,15 @@ client.on('messageCreate', async message => {
     const command = client.commands.get(commandName) || client.commands.find(cmd => cmd.aliases && cmd.aliases.includes(commandName));
     if (!command) return;
 
+    // Rate Limit Check (5 commands per 10 seconds)
+    const { checkRateLimit } = require('./utils/ratelimit');
+    const { getEmoji } = require('./utils/emojis');
+    const rateLimitResult = checkRateLimit(message.author.id, message.guild.id, message.member);
+    
+    if (!rateLimitResult.allowed) {
+        return message.reply(`${getEmoji('WARN')} You're sending commands too fast. Please slow down.`);
+    }
+
     // Fetch language for strings
     const langConfig = db.prepare('SELECT language FROM guild_config WHERE guild_id = ?').get(message.guild.id);
     const lang = langConfig?.language || 'en';

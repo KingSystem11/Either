@@ -154,6 +154,13 @@ Preferred communication style: Simple, everyday language.
    - `s!checkhelp` - Owner-only verification tool to find commands missing from help menu
    - Both commands respect permission checks (hidden from non-staff)
 
+10. **Per-User Command Rate Limiter**
+   - Default: 5 commands per 10 seconds per user (in-memory, no DB)
+   - Exempt: Guild owner, ADMINISTRATOR permission, BOT_OWNER_ID env
+   - Exceeding limit: sends warning with emoji from emoji.json
+   - Integrated at command dispatch point (single location)
+   - Prevents spam/abuse of command system
+
 ### Database Changes
 - Added `verification_codes` table - tracks codes, attempts, expiry, verification status
 - Added `verification_channel` column to `guild_config` table
